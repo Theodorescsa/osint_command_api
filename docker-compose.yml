@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # 1. Cơ sở dữ liệu PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: phonefarm_db
+    restart: always
+    environment:
+      POSTGRES_USER: phonefarm_user
+      POSTGRES_PASSWORD: phonefarm_pass
+      POSTGRES_DB: phonefarm_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  # 2. Redis làm Message Broker và Cache
+  redis:
+    image: redis:7-alpine
+    container_name: phonefarm_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # 3. Web server API (Dùng runserver cho môi trường Dev để tự reload)
+  web:
+    build: .
+    container_name: phonefarm_web
+    restart: always
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - .:/app  # Đồng bộ code trực tiếp từ máy thật vào container
+    depends_on:
+      - db
+      - redis
+
+  # 4. Celery Worker (Ép cài watchfiles để tự động reload khi sửa code)
+  celery:
+    build: .
+    container_name: phonefarm_celery
+    restart: always
+    command: >
+      sh -c "pip install watchfiles &&
+             python -m watchfiles 'celery -A osint_command_api worker -l INFO --concurrency=4' ."
+    env_file:
+      - .env
+    volumes:
+      - .:/app  # Đồng bộ code trực tiếp từ máy thật vào container
+    depends_on:
+      - db
+      - redis
+      - web
+
+volumes:
+  postgres_data:
+  redis_data:
