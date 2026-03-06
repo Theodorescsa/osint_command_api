@@ -1,0 +1,12 @@
+Django>=5.0,<6.1
+django-environ
+djangorestframework
+djangorestframework-simplejwt
+drf-spectacular
+celery
+redis
+psycopg2-binary
+gunicorn
+django-cors-headers
+whitenoise
+watchfiles
